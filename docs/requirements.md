@@ -12,7 +12,7 @@ A MERN stack (React + Vite + Tailwind CSS + React Router + Axios + Lucide React 
 
 - FR-01 Public registration creates employee accounts only.
 - FR-02 Login returns JWT.
-- FR-03 Protected routes require valid JWT; 401 otherwise.
+- FR-03 Protected routes require a valid, unexpired JWT with a verified signature; 401 otherwise.
 - FR-04 After JWT verification, user is re-fetched from MongoDB; inactive/deleted accounts rejected (401).
 - FR-05 Authorization uses the current database role.
 - FR-06 Duplicate email registration → 409.
@@ -38,6 +38,10 @@ A MERN stack (React + Vite + Tailwind CSS + React Router + Axios + Lucide React 
 - FR-26 All dashboard queries respect role-based data access.
 - FR-27 Admin: list users, create support engineer/administrator accounts, activate/deactivate accounts, change roles.
 - FR-28 Last active administrator cannot be deactivated or demoted.
+- FR-29 User accounts store a normalized, unique email, name, department, bcrypt password hash, role, active status, and timestamps.
+- FR-30 Public registration accepts only employee-profile fields; role and active status are assigned by the server.
+- FR-31 Registration and administrator seeding require passwords of at least 12 characters with lowercase, uppercase, numeric, and special characters; bcrypt input is limited to 72 UTF-8 bytes.
+- FR-32 The administrator seed uses environment-provided values, can be safely rerun for the same administrator, and never promotes an existing non-administrator.
 
 ## 4. Non-functional requirements
 
@@ -88,7 +92,8 @@ Summary: Open → Assigned (admin) → In Progress (assigned engineer/admin) →
 ## 8. Security and validation requirements
 
 - SEC-01 Env-only secrets (JWT_SECRET, MONGO_URI).
-- SEC-02 bcrypt password hashing (salt ≥ 10).
+- SEC-02 bcrypt password hashing (cost 12; salt ≥ 10); reject passwords longer than bcrypt's 72-byte input limit.
+- SEC-02a Registration passwords require at least 12 characters, including lowercase, uppercase, numeric, and special characters.
 - SEC-03 JWT expiry (e.g., 7 days); expired tokens rejected with 401.
 - SEC-04 User re-fetched from DB after JWT verification; inactive/deleted rejected.
 - SEC-05 Authorization uses the current database role.
@@ -99,6 +104,8 @@ Summary: Open → Assigned (admin) → In Progress (assigned engineer/admin) →
 - SEC-10 Last active administrator cannot be deactivated or demoted.
 - SEC-11 Secure seed script for initial admin (env vars).
 - SEC-12 `.env` never committed; `.env.example` template.
+- SEC-13 JWTs use HS256 only, require a signature and expiration, and are verified against the configured secret.
+- SEC-14 Public registration assigns `employee` and active status server-side; request-supplied role/status/password-hash properties are never persisted.
 
 ## 9. Testing strategy
 

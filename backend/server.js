@@ -9,6 +9,9 @@ async function startServer() {
   if (!env.mongoUri) {
     throw new Error('MONGO_URI must be configured before starting the server.');
   }
+  if (!env.jwtSecret || Buffer.byteLength(env.jwtSecret, 'utf8') < 32) {
+    throw new Error('JWT_SECRET must contain at least 32 bytes before starting the server.');
+  }
 
   await connectDB(env.mongoUri);
   server = await new Promise((resolve, reject) => {

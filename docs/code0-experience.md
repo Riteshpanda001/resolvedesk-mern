@@ -89,3 +89,21 @@ The installed executable reports MongoDB 8.3.4. mongodb-memory-server warned tha
 All five existing test cases were migrated unchanged in behavior and passed with `node:test` and Supertest. Jest was removed only after the migration passed. bcrypt was upgraded to 6.0.0 and verified for module loading, successful hash/compare, and wrong-password rejection.
 
 Final automated verification passed **5 of 5 tests**. Full and production-only npm audits both reported **0 vulnerabilities**. The direct dependency tree contains Mongoose 9.13.6, mongodb-memory-server 12.1.0, bcrypt 6.0.0, Supertest 7.3.2, and no Jest package. No MongoDB service was modified, no runtime binary download was allowed, no frontend or Phase 4 code was changed, and no commit or push was made.
+
+---
+
+# Code0 Experience — Activity 5: Phase 4 Authentication and RBAC
+
+## Work item and approved plan
+
+Code0 created the Phase 4 work item and its implementation plan. The plan was approved before execution. Code0 execution could not proceed because the `code0_task_start` and `code0_task_complete` tools were unavailable.
+
+## Implementation
+
+GitHub Copilot directly implemented Phase 4 from the approved plan; this implementation was not performed by Code0. The changes added the Mongoose User model, employee-only registration, login, authenticated profile endpoint, HS256 JWT authentication, database-backed active-status and role authorization, password validation, administrator seeding, and associated tests and documentation. Code0 work-item metadata was not modified.
+
+## Verification and remaining integration
+
+Independent human verification confirmed **11/11 automated tests passed in 12.52 seconds**. Both the full and production-only npm dependency audits reported **0 vulnerabilities**, and `git diff --check` passed.
+
+A read-only security review of the Phase 4 authentication and authorization changes against the approved requirements identified no security vulnerabilities. Live MongoDB Atlas integration remains pending; automated tests use an isolated local in-memory replica set and do not verify connectivity or behavior against Atlas. No Phase 5 work, automatic commit, or push was performed.

@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const { rateLimit } = require('express-rate-limit');
 const env = require('./config/env');
 const healthRoutes = require('./routes/healthRoutes');
+const authRoutes = require('./routes/authRoutes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -23,6 +24,7 @@ app.use('/api/auth', rateLimit({
   legacyHeaders: false,
 }));
 app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

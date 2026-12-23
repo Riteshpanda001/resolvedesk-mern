@@ -46,6 +46,21 @@ No `npm audit fix --force` or overrides were used.
 
 Not performed: no configured `backend/.env` MongoDB URI was available. Starting `node server.js` against an external or production database was not necessary for these isolated tests and was avoided. For manual verification, configure an approved local MongoDB URI in the ignored `backend/.env`, start with `cd backend; node server.js`, request `GET http://localhost:5000/api/health`, and stop with Ctrl+C.
 
+## Phase 4 authentication and RBAC verification
+
+The Phase 4 backend adds the User model, registration, login, `/api/auth/me`, HS256 JWT authentication, live database role/active-status checks, role middleware, and the environment-driven `npm run seed:admin` command. Registration and seed passwords enforce a 12-character minimum, upper/lowercase, digit and special-character requirements, and the bcrypt 72-byte UTF-8 limit. Password hashes are excluded from query results and API serialization.
+
+The authentication suite verifies normalized registration, employee-only assignment despite injected role/status/hash fields, duplicate email handling, password hashing and validation, successful/failed login, password-free profiles, missing/invalid/expired/wrong-algorithm/wrong-signature/no-expiration tokens, all three database roles, role changes after token issuance, inactive-account rejection, and administrator seed idempotency/refusal cases. The five pre-existing health and error-handling tests remain unchanged.
+
+Executed from `backend/` with the user-provided installed MongoDB binary configured through `MONGOMS_SYSTEM_BINARY`, `MONGOMS_VERSION=8.3.4`, and `MONGOMS_RUNTIME_DOWNLOAD=false`:
+
+- `npm test`: **11 passed, 0 failed** (6 auth/RBAC/seed tests plus all 5 Phase 3 tests).
+- `npm audit`: **0 vulnerabilities**.
+- `npm audit --omit=dev`: **0 vulnerabilities**.
+- `git diff --check`: **passed**.
+
+No dependencies were installed or upgraded for Phase 4. No external or production MongoDB database was used. Manual server verification remains unperformed because no approved application `MONGO_URI` was configured.
+
 ## Security references
 
 - [MongoDB driver SRV validation advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c)

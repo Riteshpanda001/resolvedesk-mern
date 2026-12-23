@@ -37,12 +37,12 @@ backend/
 ├── controllers/      # auth, ticket, comment, user, dashboard controllers
 ├── models/           # User, Ticket, Comment, Activity
 ├── routes/           # auth, ticket, comment, user, dashboard routes
-├── middleware/       # auth (JWT verify + DB user reload + inactive rejection), role (requireRole), validate (Express Validator handler), errorHandler, ObjectId param validation
+├── middleware/       # authenticate (JWT verify + DB user reload + inactive rejection), requireRole, request validation, errorHandler
 ├── validators/       # auth, ticket, comment, user validators
 ├── services/         # ticketService (transition rules, assignment, comments, activity recording), userService, dashboardService; ticket changes + activity in one MongoDB transaction
 ├── utils/            # asyncHandler, ObjectId helpers
 ├── constants/        # roles, ticket statuses, priorities
-├── seeds/            # seedAdmin.js (creates initial admin from env vars; refuses if an admin exists)
+├── seeds/            # seedAdmin.js (idempotently creates initial admin from env vars; will not promote an existing user)
 └── tests/            # Node test runner + Supertest tests (isolated DB)
 ```
 
@@ -50,7 +50,7 @@ backend/
 
 ## 5. MongoDB schemas and relationships
 
-- User: `_id, name, email (unique), password (hashed), role (employee|support_engineer|administrator, default employee), isActive, createdAt, updatedAt`.
+- User: `_id, name, email (trimmed, lowercase, unique), password (bcrypt cost 12; excluded from queries and JSON), department, role (employee|support_engineer|administrator, default employee), isActive, createdAt, updatedAt`.
 - Ticket: `_id, title, description, type (it_support|cloud_incident), priority, severity, status (open|assigned|in_progress|resolved|closed), createdBy (ref User), assignedTo (ref User), affectedService, ticketNumber (unique, e.g. TKT-000001), resolvedAt, closedAt, resolutionNotes (required when resolving), createdAt, updatedAt`.
 - Comment: `_id, ticket (ref), author (ref User), body, createdAt`.
 - Activity: `_id, ticket (ref), actor (ref User), action, before, after, createdAt`.
@@ -68,7 +68,11 @@ Activity consistency: ticket mutation and activity insert in the same MongoDB tr
 Auth:
 - `POST /api/auth/register` (public, employee only)
 - `POST /api/auth/login` (public)
-- `GET /api/auth/me` (auth)
+- `GET /api/auth/me` (auth; returns the current database user)
+
+Registration persists only `name`, normalized `email`, validated `password`, and `department`; the server always sets the employee role and active status. Passwords require 12+ characters, lower/uppercase, a digit and a special character, and no more than 72 UTF-8 bytes. Duplicate emails return 409. Login returns a signed HS256 JWT with an expiration and a password-free profile. Authentication verifies HS256 signature and expiration, requires a valid subject and expiration claim, reloads the user from MongoDB, and rejects deleted or inactive accounts. `requireRole` checks the reloaded database role, not a client-supplied or token role.
+
+`npm run seed:admin` requires `MONGO_URI`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_DEPARTMENT`. The seed creates one active administrator. Rerunning with the same administrator is a no-op; a matching non-admin or a different existing administrator causes a clear failure instead of promotion or replacement.
 
 Users (admin):
 - `GET /api/users`

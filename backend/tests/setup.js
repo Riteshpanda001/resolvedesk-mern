@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 const { before, beforeEach, after } = require('node:test');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-only-secret-with-at-least-32-bytes';
+process.env.JWT_EXPIRES_IN = '15m';
+
 const { connectDB, disconnectDB } = require('../config/db');
 
 let replicaSet;
