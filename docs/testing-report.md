@@ -61,6 +61,21 @@ Executed from `backend/` with the user-provided installed MongoDB binary configu
 
 No dependencies were installed or upgraded for Phase 4. No external or production MongoDB database was used. Manual server verification remains unperformed because no approved application `MONGO_URI` was configured.
 
+## Phase 5 ticket management verification
+
+Phase 5 adds transactional Ticket, Comment, Activity, and Counter models; atomic `RD-000001` numbering; owner/assigned-engineer/admin-scoped ticket APIs; status transitions, comments and activity history; admin user management with a serialized last-active-administrator guard; optimistic `If-Match` ticket versions; and aggregated role-scoped dashboard statistics.
+
+Executed from the repository root with the installed MongoDB 8.3.4 executable configured through `MONGOMS_SYSTEM_BINARY`, `MONGOMS_VERSION=8.3.4`, and `MONGOMS_RUNTIME_DOWNLOAD=false`:
+
+- `npm --prefix backend test`: **25 passed, 0 failed** (the 11 existing Phase 3/4 tests plus 14 Phase 5 tests), completed in **25.69 seconds**.
+- `npm --prefix backend audit`: **0 vulnerabilities**.
+- `npm --prefix backend audit --omit=dev`: **0 vulnerabilities**.
+- `git diff --check`: verified after implementation.
+
+New tests cover concurrent unique ticket numbering, ticket/activity transaction rollback, owner and engineer visibility, administrator assignment/reassignment to active engineers, valid and invalid lifecycle transitions, required resolution notes, close/reopen history, comment permissions, pagination/search/filter validation, stale-version conflicts, role-scoped dashboard aggregation, administrator user creation/status changes, concurrent last-administrator protection, CORS preflight acceptance for `If-Match`, browser exposure of `ETag`, rejection of an unapproved origin, and category creation-only behavior. The isolated MongoDB replica set was used; live MongoDB Atlas integration and frontend integration remain pending. No dependencies were installed or upgraded.
+
+The final `git diff --check` passed after the CORS and category corrections.
+
 ## Security references
 
 - [MongoDB driver SRV validation advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c)

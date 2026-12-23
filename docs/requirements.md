@@ -17,7 +17,7 @@ A MERN stack (React + Vite + Tailwind CSS + React Router + Axios + Lucide React 
 - FR-05 Authorization uses the current database role.
 - FR-06 Duplicate email registration → 409.
 - FR-07 Input validation (Express Validator) and ObjectId param validation; invalid → 400.
-- FR-08 Create ticket (title, description, type `it_support|cloud_incident`, priority, severity, optional affectedService); status defaults to `open`; allowed for Employee and Administrator.
+- FR-08 Create ticket (title, description, type `it_support|cloud_incident`, category, priority, severity, optional affectedService); status defaults to `open`; allowed for Employee and Administrator.
 - FR-09 List tickets with keyword search, filters, sorting and pagination; role-scoped (employee: own; engineer: assigned; admin: all).
 - FR-10 View ticket detail (ownership rules).
 - FR-11 Update permitted fields via allowlist (title, description, priority, severity, affectedService) on own open/assigned tickets (employee), assigned tickets (engineer), all tickets (admin).
@@ -42,6 +42,14 @@ A MERN stack (React + Vite + Tailwind CSS + React Router + Axios + Lucide React 
 - FR-30 Public registration accepts only employee-profile fields; role and active status are assigned by the server.
 - FR-31 Registration and administrator seeding require passwords of at least 12 characters with lowercase, uppercase, numeric, and special characters; bcrypt input is limited to 72 UTF-8 bytes.
 - FR-32 The administrator seed uses environment-provided values, can be safely rerun for the same administrator, and never promotes an existing non-administrator.
+- FR-33 Ticket numbers use the unique `RD-000001` format, generated through a transactional atomic counter.
+- FR-34 Ticket categories are `hardware|software|network|account_access|cloud_infrastructure|other`; priorities and severities are `low|medium|high|critical`.
+- FR-35 Ticket updates, assignment, status changes, close and reopen require the latest `If-Match` version; stale concurrent updates return 409.
+- FR-36 Ticket mutations and their activity records are committed atomically; comments and their activity records are committed atomically.
+- FR-37 Ticket list and administrator user list support validated pagination, filtering, search and sorting. Page size is limited to 100.
+- FR-38 Dashboard aggregates total/status/priority/category counts and recent activity within the caller's accessible ticket scope.
+- FR-39 Administrator user management supports listing, retrieval, engineer/administrator creation, role changes and activation changes; no permanent user or ticket deletion is exposed.
+- FR-40 Ticket category is selected at creation and is not editable after creation; ticket updates are restricted to the FR-11 allowlist.
 
 ## 4. Non-functional requirements
 
@@ -106,6 +114,9 @@ Summary: Open → Assigned (admin) → In Progress (assigned engineer/admin) →
 - SEC-12 `.env` never committed; `.env.example` template.
 - SEC-13 JWTs use HS256 only, require a signature and expiration, and are verified against the configured secret.
 - SEC-14 Public registration assigns `employee` and active status server-side; request-supplied role/status/password-hash properties are never persisted.
+- SEC-15 Ticket query filters and sort fields use allowlists; search text is treated as escaped literal text, never as a MongoDB query expression.
+- SEC-16 Ticket mutation uses an ETag/`If-Match` version compare-and-set; stale writes fail with 409 instead of silently overwriting newer data.
+- SEC-17 The active-administrator guard serializes administrator role/status changes and ticket assignments that depend on active engineer status.
 
 ## 9. Testing strategy
 
@@ -144,3 +155,6 @@ V-8 invalid status transition → 409
 V-9 resolve without resolutionNotes → rejected
 V-10 employee can close own resolved ticket and reopen own resolved/closed tickets
 V-11 dashboard data is role-scoped
+V-12 concurrent ticket updates with one version produce one success and one 409
+V-13 concurrent administrator demotion/deactivation leaves at least one active administrator
+V-14 failed ticket/activity transaction leaves neither a partial ticket nor consumed ticket number

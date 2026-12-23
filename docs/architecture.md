@@ -35,11 +35,11 @@ backend/
 ├── package.json
 ├── config/           # db.js, jwt.js, env config (CORS origin, JWT secret, Mongo URI, rate limit)
 ├── controllers/      # auth, ticket, comment, user, dashboard controllers
-├── models/           # User, Ticket, Comment, Activity
-├── routes/           # auth, ticket, comment, user, dashboard routes
+├── models/           # User, Ticket, Comment, Activity, Counter
+├── routes/           # auth, ticket, user, dashboard routes
 ├── middleware/       # authenticate (JWT verify + DB user reload + inactive rejection), requireRole, request validation, errorHandler
 ├── validators/       # auth, ticket, comment, user validators
-├── services/         # ticketService (transition rules, assignment, comments, activity recording), userService, dashboardService; ticket changes + activity in one MongoDB transaction
+├── services/         # ticketService (transition rules, assignment, comments, activity recording), userService, dashboardService; mutations + activity in one MongoDB transaction
 ├── utils/            # asyncHandler, ObjectId helpers
 ├── constants/        # roles, ticket statuses, priorities
 ├── seeds/            # seedAdmin.js (idempotently creates initial admin from env vars; will not promote an existing user)
@@ -51,17 +51,18 @@ backend/
 ## 5. MongoDB schemas and relationships
 
 - User: `_id, name, email (trimmed, lowercase, unique), password (bcrypt cost 12; excluded from queries and JSON), department, role (employee|support_engineer|administrator, default employee), isActive, createdAt, updatedAt`.
-- Ticket: `_id, title, description, type (it_support|cloud_incident), priority, severity, status (open|assigned|in_progress|resolved|closed), createdBy (ref User), assignedTo (ref User), affectedService, ticketNumber (unique, e.g. TKT-000001), resolvedAt, closedAt, resolutionNotes (required when resolving), createdAt, updatedAt`.
+- Ticket: `_id, ticketNumber (unique, e.g. RD-000001), title, description, type (it_support|cloud_incident), category (hardware|software|network|account_access|cloud_infrastructure|other), priority/severity (low|medium|high|critical), status (open|assigned|in_progress|resolved|closed), createdBy (ref User), assignedTo (ref User), affectedService, resolutionNotes (required when resolving), resolvedAt, closedAt, createdAt, updatedAt, __v (optimistic mutation version)`.
 - Comment: `_id, ticket (ref), author (ref User), body, createdAt`.
 - Activity: `_id, ticket (ref), actor (ref User), action, before, after, createdAt`.
+- Counter: `_id, sequence`; transactional counter for ticket numbering plus a singleton guard sequence that serializes administrator demotion/deactivation and assignment to active engineers.
 
 Relationships: User 1:N Ticket (createdBy), User 1:N Ticket (assignedTo), Ticket 1:N Comment, Ticket 1:N Activity.
 
-Indexes: User.email (unique), Ticket.createdBy, Ticket.assignedTo, Ticket.status, Ticket.type, Ticket.ticketNumber (unique), Comment.ticket, Activity.ticket.
+Indexes: User.email (unique), Ticket.ticketNumber (unique), Ticket.createdBy+createdAt, Ticket.assignedTo+createdAt, Ticket.status+priority, Ticket.type+category, Comment.ticket+createdAt, Activity.ticket+createdAt and Activity.actor+createdAt.
 
-Ticket number generation: atomic counter (findOneAndUpdate on a counter document/collection) + unique index backstop.
+Ticket number generation: a transactional atomic `findOneAndUpdate` counter increment plus the unique ticket-number index backstop. Ticket mutations require `If-Match: "<version>"`; updates compare-and-increment `__v` in a transaction and return 409 on a stale version. Responses include the new version as an `ETag`.
 
-Activity consistency: ticket mutation and activity insert in the same MongoDB transaction (Mongoose session); no permanent ticket deletion.
+Activity consistency: ticket mutation and activity insert, or comment insert and its activity, use the same MongoDB transaction (Mongoose session). No permanent ticket or user deletion endpoint exists. A shared transactional guard serializes account role/active-status changes with last-active-administrator checks and assignment to active engineers.
 
 ## 6. REST API endpoints
 
@@ -74,28 +75,26 @@ Registration persists only `name`, normalized `email`, validated `password`, and
 
 `npm run seed:admin` requires `MONGO_URI`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_DEPARTMENT`. The seed creates one active administrator. Rerunning with the same administrator is a no-op; a matching non-admin or a different existing administrator causes a clear failure instead of promotion or replacement.
 
-Users (admin):
-- `GET /api/users`
-- `POST /api/users`
-- `PATCH /api/users/:id`
-- `GET /api/users/:id`
+| Method | Endpoint | Access / behavior |
+|---|---|---|
+| `GET` | `/api/tickets?page=1&limit=20&q=...&status=...&type=...&priority=...&severity=...&category=...&sortBy=createdAt&sortOrder=desc` | Authenticated, role-scoped list; page size ≤100 |
+| `POST` | `/api/tickets` | Employee or admin; creates open ticket |
+| `GET` | `/api/tickets/:id` | Role-scoped detail; inaccessible tickets return 404 |
+| `PATCH` | `/api/tickets/:id` | Owner/assigned engineer/admin; title, description, priority, severity, affectedService and `If-Match`; category is creation-only |
+| `POST` | `/api/tickets/:id/assign` | Admin; `{ "engineerId": "<id>" }`; active engineers only; `If-Match` |
+| `PATCH` | `/api/tickets/:id/status` | Assigned engineer/admin; starts work or resolves with `resolutionNotes`; `If-Match` |
+| `POST` | `/api/tickets/:id/close` | Ticket owner/admin; resolved tickets only; `If-Match` |
+| `POST` | `/api/tickets/:id/reopen` | Ticket owner/admin; resolved/closed tickets; clears current assignment/resolution fields; `If-Match` |
+| `POST` | `/api/tickets/:id/comments` | Owner/assigned engineer/admin; `{ "body": "..." }` |
+| `GET` | `/api/tickets/:id/comments?page=1&limit=20` | Ticket-visible users; paginated |
+| `GET` | `/api/tickets/:id/activity?page=1&limit=20` | Ticket-visible users; paginated audit history |
+| `GET` | `/api/users?page=1&limit=20&role=...&isActive=true&q=...&sortBy=createdAt&sortOrder=desc` | Admin; paginated/searchable/filterable/sortable |
+| `GET` | `/api/users/:id` | Admin |
+| `POST` | `/api/users` | Admin; creates support engineer or administrator |
+| `PATCH` | `/api/users/:id` | Admin; changes role and/or active status; last active admin protected |
+| `GET` | `/api/dashboard/stats` | Authenticated; aggregated statistics and recent activity scoped by role |
 
-Tickets:
-- `GET /api/tickets` (role-scoped list)
-- `POST /api/tickets`
-- `GET /api/tickets/:id`
-- `PATCH /api/tickets/:id` (allowlisted fields)
-- `POST /api/tickets/:id/assign` (admin only)
-- `PATCH /api/tickets/:id/status` (status updates: in_progress, resolved with resolutionNotes)
-- `POST /api/tickets/:id/reopen` (ticket owner or admin)
-- `GET /api/tickets/:id/activity`
-
-Comments:
-- `POST /api/tickets/:id/comments`
-- `GET /api/tickets/:id/comments`
-
-Dashboard:
-- `GET /api/dashboard/stats` (role-scoped data)
+Pagination parameters are validated, with a maximum page size of 100. Search strings are escaped as literal text, query filters and sort keys are allowlisted, and mutation fields are explicitly allowlisted. Ticket categories are `hardware`, `software`, `network`, `account_access`, `cloud_infrastructure`, and `other`; priorities/severities are `low`, `medium`, `high`, and `critical`.
 
 All protected endpoints verify JWT, re-fetch user from DB, reject inactive accounts, use DB role, validate ObjectIds, enforce ownership rules.
 
@@ -108,7 +107,7 @@ open ──(admin assign)──▶ assigned ──(engineer start work / admin)�
 ```
 
 Rules:
-1. open → assigned: admin only; sets assignedTo.
+1. open → assigned: admin only; sets assignedTo. Admin may reassign while the ticket remains assigned.
 2. assigned → in_progress: assigned engineer (of that ticket) or admin.
 3. in_progress → resolved: assigned engineer or admin; resolutionNotes required.
 4. resolved → closed: ticket owner (Employee) or admin.
