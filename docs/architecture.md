@@ -7,7 +7,7 @@
 - Database: MongoDB Atlas + Mongoose.
 - Auth: JWT + bcrypt.
 - Validation: Express Validator.
-- Testing: Jest, Supertest, Postman.
+- Testing: Node.js `node:test`, Supertest, Postman.
 
 ## 2. System architecture
 
@@ -43,7 +43,7 @@ backend/
 ├── utils/            # asyncHandler, ObjectId helpers
 ├── constants/        # roles, ticket statuses, priorities
 ├── seeds/            # seedAdmin.js (creates initial admin from env vars; refuses if an admin exists)
-└── tests/            # Jest + Supertest tests (isolated DB)
+└── tests/            # Node test runner + Supertest tests (isolated DB)
 ```
 
 `app.js` and `server.js` are separated so Supertest can import the Express app without starting a listener.
@@ -114,4 +114,4 @@ Rules:
 
 ## 8. Testing strategy summary
 
-Jest + Supertest, isolated test database; tests for authentication, authorization, ownership, inactive accounts, duplicate registration, role escalation, assignment, lifecycle, comments, activity history, invalid inputs, dashboard isolation; never destructive against production.
+Node.js `node:test` + Supertest, isolated `MongoMemoryReplSet` test database. Configure its installed MongoDB executable with `MONGOMS_SYSTEM_BINARY` and disable runtime downloads; tests never use the application/production database URI. Tests cover authentication, authorization, ownership, inactive accounts, duplicate registration, role escalation, assignment, lifecycle, comments, activity history, invalid inputs, and dashboard isolation.

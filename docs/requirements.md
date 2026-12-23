@@ -102,7 +102,7 @@ Summary: Open → Assigned (admin) → In Progress (assigned engineer/admin) →
 
 ## 9. Testing strategy
 
-Jest + Supertest with an isolated test database (mongodb-memory-server or a dedicated test DB); tests for authentication, authorization, ownership, inactive accounts, duplicate registration, role escalation, ticket assignment, ticket lifecycle, comments, activity history, invalid inputs and dashboard data isolation; never run destructive tests against the production database.
+Node.js `node:test` + Supertest with an isolated MongoMemoryReplSet test database; tests for authentication, authorization, ownership, inactive accounts, duplicate registration, role escalation, ticket assignment, ticket lifecycle, comments, activity history, invalid inputs and dashboard data isolation; never run destructive tests against the production database.
 
 ## 10. Project limitations
 

@@ -29,3 +29,63 @@ Performed a focused review of both files against the 10-point checklist (require
 ## Final outcome
 
 Phase 2 planning documentation (`docs/requirements.md`, `docs/architecture.md`) is complete and approved; no backend or frontend code has been implemented. Ready for Phase 3 backend development.
+
+---
+
+# CodeZero Experience — Activity 2: Phase 3 Backend Foundation
+
+## Development objective
+
+Execute the approved Phase 3 work item `6b2a78339fdaa47ee6546b54` on `code0/phase3-backend-foundation`: initialize the Node.js 24/CommonJS Express backend, configure MongoDB and the health endpoint, and add isolated replica-set tests. Authentication, ticket APIs, frontend changes, and Git operations were out of scope.
+
+## Provider recovery and independent verification
+
+The work was initially interrupted by a CodeZero API connection issue and a Copilot provider/rate-limit problem. The user switched the provider to GitHub Copilot and independently verified Copilot CLI v1.0.129, Node.js v24.18.0, npm 11.16.0, the backend package manifest and lockfile, installed dependencies, and bcrypt loading. On resumption, CodeZero verified the existing branch and approved work item, inspected the working tree and architecture/requirements, and reconciled the in-progress dependency task before continuing the existing task list. No plan or branch was recreated.
+
+## Implementation and verification
+
+Completed the approved task sequence: backend package/dependency verification; placeholder-only `.env.example`; modular folders and environment/database configuration; response and error utilities; centralized 404/error middleware; separate Express `app.js` and MongoDB-backed `server.js`; health endpoint; Jest replica-set setup; healthy/disconnected health tests; error-handling tests; and verification documentation.
+
+The final `cd backend; npm test` run passed **2 suites and 5 tests**. Tests cover MongoDB-connected HTTP 200, disconnected HTTP 503, unknown-route 404, malformed-JSON 400, standardized error envelopes, and sanitized internal errors. A first run timed out during the initial 600 MB MongoDB memory-server binary download and encountered a transient connection reset; after increasing the test setup timeout, the retry passed. The memory server uses its isolated generated replica-set URI, not application `.env` configuration.
+
+Manual server startup was not attempted because no configured `backend/.env`/MongoDB URI was available. The server's manual health and graceful-shutdown check remains documented in `docs/testing-report.md`. No authentication, ticket functionality, frontend code, commits, merges, or pushes were made.
+
+---
+
+# CodeZero Experience — Activity 3: Phase 3 Dependency Security Review
+
+## Scope and assistance
+
+Reviewed the existing Phase 3 dependency manifests and lockfile on `code0/phase3-backend-foundation`, without creating a branch or work plan. CodeZero ran full and production-only npm audits, traced vulnerable packages using `npm ls` and `npm explain`, previewed a non-breaking audit fix, checked official npm registry package metadata and GitHub advisories, and reran the backend test suite. The Security Reviewer was asked for a read-only review of the dependency chains and upgrade risks.
+
+## Findings and decisions
+
+The independent baseline of 8 findings was reproduced: 2 moderate, 1 high, 5 critical; production-only was 4 (1 high, 3 critical). `npm audit fix --dry-run` previewed available fixes, but npm reported the dependency graph up to date. A normal (non-forced) `npm audit fix` made no changes. Registry metadata showed the latest nodemon still depends on minimatch 10.x, while the patched version is 11.0.8, so CodeZero replaced the development script with Node 24's stable built-in `node --watch server.js` and removed nodemon without forcing an override.
+
+Official metadata confirmed the vulnerable driver ranges and proposed major versions: Mongoose 9.13.6 and mongodb-memory-server 12.1.0 require Node `>=20.19.0`, which includes the project's Node 24 runtime, and bring the Mongo driver to the patched 7.x line. Mongoose 9 has documented migration changes that need review and regression tests. bcrypt 6.0.0 removes bcrypt 5's `@mapbox/node-pre-gyp`/`tar` chain by replacing its installer, but it is also a major release. The current latest nodemon (3.1.14) still depends on minimatch 10.x while the advisory's patched version is 11.0.8; an override was rejected as unsafe.
+
+## Actual outcome
+
+At the conclusion of this initial review, after removing nodemon, `npm audit` reported **6 findings (0 moderate, 1 high, 5 critical)** and `npm audit --omit=dev` remained at **4 (1 high, 3 critical)**. The then-current tests passed **2 suites and 5 tests**, preserving replica-set isolation. The three approved major upgrades were still pending at that point; their later implementation and final zero-vulnerability audit are recorded in Activity 4 below. No secrets, frontend files, commits, merges, or pushes were involved.
+
+The Security Reviewer returned a read-only review of the dependency chains. It confirmed conditional exposure for MongoDB SRV validation (dependent on deployment URI/DNS), found no `timeoutMS` or OIDC callback use in the current application, and characterized bcrypt's vulnerable tar chain as install-time rather than an identified request-time path. It also distinguished the older, unaffected `minimatch@3.1.5` copy from the now-removed vulnerable nodemon/minimatch chain. These observations provide exploitability context; they do not change the npm audit counts or justify suppressing the findings.
+
+---
+
+# CodeZero Experience — Activity 4: Node Test Migration and Security Upgrade Completion
+
+## Provider switch and resume
+
+The session resumed after switching from GitHub Copilot to Claude and continued on the existing `code0/phase3-backend-foundation` branch. The existing Mongoose 9.13.6, mongodb-memory-server 12.1.0, and bcrypt 5.1.1 state was inspected rather than redoing completed work.
+
+## Compatibility debugging
+
+Jest 29 and Jest 30 reproduced the Mongoose 9 MongoDB client metadata error. The compatibility issue was resolved by migrating the suite to Node.js 24's built-in `node:test` runner rather than retaining Jest. The test setup now uses a one-member `MongoMemoryReplSet` with the installed `C:\Program Files\MongoDB\Server\8.3\bin\mongod.exe` supplied through `MONGOMS_SYSTEM_BINARY`; runtime downloads are disabled.
+
+The installed executable reports MongoDB 8.3.4. mongodb-memory-server warned that this differed from its requested 8.3.16 default, but it selected the system binary and made no runtime download.
+
+## Final remediation
+
+All five existing test cases were migrated unchanged in behavior and passed with `node:test` and Supertest. Jest was removed only after the migration passed. bcrypt was upgraded to 6.0.0 and verified for module loading, successful hash/compare, and wrong-password rejection.
+
+Final automated verification passed **5 of 5 tests**. Full and production-only npm audits both reported **0 vulnerabilities**. The direct dependency tree contains Mongoose 9.13.6, mongodb-memory-server 12.1.0, bcrypt 6.0.0, Supertest 7.3.2, and no Jest package. No MongoDB service was modified, no runtime binary download was allowed, no frontend or Phase 4 code was changed, and no commit or push was made.

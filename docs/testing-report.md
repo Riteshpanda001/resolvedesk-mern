@@ -1,0 +1,55 @@
+# ResolveDesk Testing and Dependency Security Report
+
+## Phase 3 backend tests
+
+The backend uses Node.js 24's built-in `node:test` runner with Supertest. Its setup starts a one-member `MongoMemoryReplSet` and connects Mongoose only to the generated test URI; tests do not use the application `MONGO_URI`.
+
+`tests/health.test.js` verifies connected HTTP 200 and disconnected HTTP 503. `tests/errorHandling.test.js` verifies unknown-route 404, malformed-JSON 400, standardized client errors, and sanitized internal errors.
+
+### Test execution
+
+Use PowerShell from the repository root. The MongoDB executable is configured via environment variable, and runtime downloads are explicitly disabled:
+
+```powershell
+$env:MONGOMS_SYSTEM_BINARY='C:\Program Files\MongoDB\Server\8.3\bin\mongod.exe'
+$env:MONGOMS_RUNTIME_DOWNLOAD='false'
+$env:MONGOMS_DISABLE_POSTINSTALL='1'
+cd backend
+npm test
+```
+
+The configured executable reports MongoDB `v8.3.4`. mongodb-memory-server emits a warning that its default requested binary is `8.3.16`, then selects the configured system binary. Tests passed with this binary and did not download a MongoDB archive or use/modify the regular local MongoDB service.
+
+Final result: **5 tests passed, 0 failed** across two test files (2 health and 3 error-handling cases).
+
+## Runtime and bcrypt checks
+
+- Node.js: `v24.18.0`; npm: `11.16.0`.
+- bcrypt `6.0.0`: module load and password hash succeeded; comparison accepted the original password and rejected an incorrect password.
+- `npm ls --depth=0`: direct dependencies resolved, including Mongoose `9.13.6`, mongodb-memory-server `12.1.0`, bcrypt `6.0.0`, and Supertest `7.3.2`; Jest is removed.
+- `package.json` and `package-lock.json` are synchronized.
+
+## Dependency security remediation
+
+The initial audit reported 8 vulnerabilities (2 moderate, 1 high, 5 critical); production-only reported 4 (1 high, 3 critical). A non-forced audit fix did not resolve the MongoDB driver or bcrypt install-chain findings. Nodemon was replaced with Node's built-in `node --watch` to remove the vulnerable minimatch branch without an override.
+
+The approved major upgrades were applied: Mongoose `9.13.6`, mongodb-memory-server `12.1.0`, and bcrypt `6.0.0`. Jest 29 and Jest 30 both reproduced `MongooseServerSelectionError: Missing required sub-document 'driver' in the client metadata document` against the upgraded Mongoose driver. Migrating the same five cases to Node's built-in runner resolved the incompatibility; the replica-set test isolation remains.
+
+Final audits:
+
+- `npm audit --json`: **0 vulnerabilities** across 179 dependencies.
+- `npm audit --omit=dev`: **0 vulnerabilities**.
+
+No `npm audit fix --force` or overrides were used.
+
+## Manual server verification
+
+Not performed: no configured `backend/.env` MongoDB URI was available. Starting `node server.js` against an external or production database was not necessary for these isolated tests and was avoided. For manual verification, configure an approved local MongoDB URI in the ignored `backend/.env`, start with `cd backend; node server.js`, request `GET http://localhost:5000/api/health`, and stop with Ctrl+C.
+
+## Security references
+
+- [MongoDB driver SRV validation advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c)
+- [MongoDB driver timeout advisory](https://github.com/advisories/GHSA-77w5-j825-v4qm)
+- [Mongoose 8-to-9 migration guide](https://mongoosejs.com/docs/migrating_to_9.html)
+- [bcrypt 6.0.0 release notes](https://github.com/kelektiv/node.bcrypt.js/releases/tag/v6.0.0)
+- [mongodb-memory-server 12.1.0 release notes](https://github.com/typegoose/mongodb-memory-server/releases/tag/v12.1.0)
