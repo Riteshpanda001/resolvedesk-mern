@@ -76,6 +76,25 @@ New tests cover concurrent unique ticket numbering, ticket/activity transaction 
 
 The final `git diff --check` passed after the CORS and category corrections.
 
+## Phase 6 React frontend verification
+
+The Phase 6 frontend uses React/Vite, Tailwind CSS, React Router, Axios, Lucide React, Recharts, React Context, React Hot Toast, Vitest, and React Testing Library. The UI is connected to the existing backend contracts; API responses and role-scoped ticket data are not replaced with production mock data.
+
+Frontend checks executed from the repository root:
+
+- `npm --prefix frontend test`: **16 tests passed, 0 failed** across six Vitest files.
+- `npm --prefix frontend run lint`: **passed** with no lint warnings.
+- `npm --prefix frontend run build`: **passed**; Vite emitted 397.11 kB initial JavaScript and a 457.78 kB lazy dashboard-chart bundle, both below its 500 kB warning threshold.
+- `npm --prefix frontend audit`: **0 vulnerabilities**.
+- `npm --prefix frontend audit --omit=dev`: **0 vulnerabilities**.
+- `git diff --check`: **passed**.
+
+The new frontend tests cover login and employee-registration validation (including bcrypt's 72-byte limit and no public role selection), protected and role-aware navigation, ticket creation and creation-only categories, ticket action visibility, ETag extraction and unchanged `If-Match` forwarding, stale-version reload handling, and dashboard loading, empty, and error states.
+
+The complete backend regression command was also rerun with the installed MongoDB 8.3.4 executable configured through `MONGOMS_SYSTEM_BINARY`, `MONGOMS_VERSION=8.3.4`, and `MONGOMS_RUNTIME_DOWNLOAD=false`: `npm --prefix backend test` passed **25/25 tests** in **27.25 seconds**. Backend full and production-only audits each reported **0 vulnerabilities**. The run used the isolated in-memory replica set, not MongoDB Atlas or the application database.
+
+The login and registration pages were inspected in the browser at desktop and 390 px mobile widths. The production build and automated test suite passed. Live browser-to-backend authentication/ticket flows and MongoDB Atlas integration remain unverified; configure an approved backend database and matching CORS origin to perform that integration check.
+
 ## Security references
 
 - [MongoDB driver SRV validation advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c)

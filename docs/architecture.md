@@ -11,19 +11,25 @@
 
 ## 2. System architecture
 
-React SPA (Axios) ↔ Express REST API (`/api`) ↔ MongoDB Atlas (Mongoose). Stateless JWT in `Authorization: Bearer <token>`. Security middleware: Helmet, CORS restricted to frontend origin, rate limiting on auth routes.
+React SPA (Axios) ↔ Express REST API (`/api`) ↔ MongoDB Atlas (Mongoose). Bearer JWT in `Authorization: Bearer <token>`. Security middleware: Helmet, CORS restricted to configured frontend origin (allows `If-Match`, exposes `ETag`), and rate limiting on auth routes.
 
-## 3. Frontend folder structure
+## 3. Frontend structure and behavior
 
-- `src/api/` — axiosInstance, authApi, ticketApi, userApi, dashboardApi
-- `src/components/common` — reusable UI (buttons, inputs, cards, protected route)
-- `src/components/layout` — navbar, sidebar, footer
-- `src/components/tickets` — ticket card, form, list, detail, comment form
-- `src/context/AuthContext` — auth state
-- `src/hooks` — custom hooks
-- `src/pages` — Login, Register, Dashboard, MyTickets, AllTickets, TicketDetail, UserManagement, NotFound
-- `src/routes` — React Router config
-- `src/utils` — helpers
+The implementation under `frontend/src/` separates:
+
+- `components/` — shared UI, ticket forms/tables, status and priority badges, and lazy-loaded dashboard charts.
+- `layouts/` — responsive application shell, collapsible sidebar, breadcrumbs, and profile/logout controls.
+- `pages/` — login, employee registration, role-scoped dashboard, ticket list/create/details, administrator user management, unauthorized, and not-found pages.
+- `routes/` — authentication and role guards.
+- `services/` — centralized Axios client plus auth, ticket, dashboard, and user API services.
+- `context/` and `hooks/` — session/authentication state and `useAuth`.
+- `constants/` and `utils/` — API enum values, permissions, labels, and formatting helpers.
+- `tests/` — Vitest and React Testing Library tests (API mocks are limited to tests).
+- `assets/` — static assets.
+
+`VITE_API_BASE_URL` selects the API root and defaults to `http://localhost:5000/api`. The client unwraps the backend `{ success, data, error?, message? }` envelope and centralizes handling for authentication failures, validation errors, conflicts, rate limiting, server failures, and network errors. It stores a bearer token only in tab-scoped `sessionStorage` and restores the profile through `GET /api/auth/me`. This limits persistence compared with `localStorage` but remains exposed to JavaScript executing in the origin; passwords are not stored.
+
+The route set is `/login`, `/register`, `/`, `/tickets`, `/tickets/new`, `/tickets/:ticketId`, and administrator-only `/users`. Role-aware controls are a usability measure only: API-side database ownership, role, active-user and status checks remain authoritative. Ticket detail responses preserve their exact `ETag`, and all versioned mutations send that exact value as `If-Match`. A stale-version 409 prompts the user to reload the current ticket. Category and type are creation-only in the UI, matching the backend allowlist.
 
 ## 4. Backend folder structure
 

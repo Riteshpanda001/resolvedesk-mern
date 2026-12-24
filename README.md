@@ -2,6 +2,41 @@
 
 ResolveDesk is a MERN application for employee IT support tickets and cloud incidents. The backend provides authentication, role-based ticket management, user administration, and role-scoped dashboard APIs.
 
+## Frontend setup
+
+The React/Vite application is in `frontend/` and calls the existing Express API. Use two PowerShell terminals:
+
+```powershell
+# Terminal 1 — backend
+cd backend
+Copy-Item .env.example .env
+# Configure MONGO_URI, JWT_SECRET, and CORS_ORIGIN in backend/.env
+npm install
+npm start
+
+# Terminal 2 — frontend
+cd frontend
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+The frontend defaults to `http://localhost:5000/api`. Override it in `frontend/.env.local` with `VITE_API_BASE_URL`; the backend's `CORS_ORIGIN` must exactly match the Vite origin (default `http://localhost:5173`). Do not put secrets in Vite environment variables: values prefixed with `VITE_` are exposed to the browser.
+
+The app provides `/login`, employee-only public registration at `/register`, the role-scoped dashboard at `/`, `/tickets`, `/tickets/new` for employees and administrators, `/tickets/:ticketId`, and administrator-only `/users`. Employees see only their own tickets, engineers only tickets assigned to them, and administrators can manage all tickets and user accounts. The browser hides unavailable actions for usability; the backend remains the authorization source of truth.
+
+JWTs are held in `sessionStorage` for the current browser tab and restored through `GET /api/auth/me`. This avoids long-lived `localStorage` persistence but does not protect the token from JavaScript executing in the page (for example, an XSS flaw); the application never stores passwords. Logout and a backend `401` clear the token. Ticket details retain the exact API `ETag`, and ticket mutations send it as `If-Match`; a stale-version `409` prompts a reload rather than overwriting newer data.
+
+Frontend checks:
+
+```powershell
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run build
+npm --prefix frontend audit
+npm --prefix frontend audit --omit=dev
+```
+
 ## Backend setup
 
 Requirements: Node.js 24 and MongoDB. From `backend/`, copy `.env.example` to `.env` and configure `MONGO_URI`, a random `JWT_SECRET` of at least 32 bytes, and the allowed `CORS_ORIGIN`. Keep `.env` out of version control.
@@ -89,3 +124,7 @@ npm audit --omit=dev
 ```
 
 Tests do not connect to the configured application `MONGO_URI`.
+
+### API contract reference
+
+The SPA uses the backend contracts documented in [`docs/architecture.md`](docs/architecture.md). It does not provide separate mock data or alternative API routes. Ticket category and type are selected only at creation; ticket updates include only the backend-approved fields.

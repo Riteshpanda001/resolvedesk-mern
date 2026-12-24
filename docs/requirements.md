@@ -50,6 +50,12 @@ A MERN stack (React + Vite + Tailwind CSS + React Router + Axios + Lucide React 
 - FR-38 Dashboard aggregates total/status/priority/category counts and recent activity within the caller's accessible ticket scope.
 - FR-39 Administrator user management supports listing, retrieval, engineer/administrator creation, role changes and activation changes; no permanent user or ticket deletion is exposed.
 - FR-40 Ticket category is selected at creation and is not editable after creation; ticket updates are restricted to the FR-11 allowlist.
+- FR-41 The React frontend provides login, employee-only registration, secure-session restoration through `GET /api/auth/me`, logout, and protected/role-scoped routes.
+- FR-42 Employee, support engineer, and administrator dashboards and navigation expose only the backend-supported, role-appropriate views and actions.
+- FR-43 Ticket pages provide validated creation, list filters/search/sorting/pagination, details, permitted updates, comments, activity history, assignment, and lifecycle actions using the existing API contracts.
+- FR-44 The frontend preserves the exact ticket-detail `ETag` and sends it as `If-Match` on every versioned ticket mutation; stale-version conflicts prompt reload without silent overwrite.
+- FR-45 The frontend provides administrator-only user listing, support-account creation, role changes, and activation changes, and displays API errors such as last-active-administrator conflicts.
+- FR-46 Frontend API integration uses `VITE_API_BASE_URL`, handles loading/empty/error states, stores no passwords, and uses tab-scoped token storage with its JavaScript-accessible XSS risk documented.
 
 ## 4. Non-functional requirements
 
