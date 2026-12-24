@@ -102,3 +102,78 @@ The login and registration pages were inspected in the browser at desktop and 39
 - [Mongoose 8-to-9 migration guide](https://mongoosejs.com/docs/migrating_to_9.html)
 - [bcrypt 6.0.0 release notes](https://github.com/kelektiv/node.bcrypt.js/releases/tag/v6.0.0)
 - [mongodb-memory-server 12.1.0 release notes](https://github.com/typegoose/mongodb-memory-server/releases/tag/v12.1.0)
+
+## Phase 7 approved integration corrections
+
+### Pre-correction evidence
+
+The recorded baseline immediately before the approved corrections was **26 backend tests** and **16 frontend tests** passing. The backend baseline includes the administrator seed environment-mapping regression added after the earlier Phase 6 record of 25 tests. Previous full and production-only dependency audits reported **zero vulnerabilities**. Those results are historical baselines, not reruns from this correction batch.
+
+The following integration outcomes were previously verified locally and reported for this project: MongoDB Atlas connectivity; administrator account provisioning; administrator, employee, and engineer logins; employee registration and engineer account creation; the complete IT Support lifecycle; reopening clearing the current engineer assignment and resolution notes while retaining earlier comments and activity; Cloud incident creation and editing; and search, combined filters, sorting, and role-specific dashboards. These are reported prior integration results, not operations repeated during this correction batch.
+
+### Current automated verification
+
+The correction batch was verified with:
+
+- Backend: `npm --prefix backend test` — **31 passed, 0 failed**. The command used `MONGOMS_SYSTEM_BINARY=C:\Program Files\MongoDB\Server\8.3\bin\mongod.exe`, `MONGOMS_VERSION=8.3.4`, and `MONGOMS_RUNTIME_DOWNLOAD=false`.
+- Frontend: `npm --prefix frontend test` — **19 passed, 0 failed** across 7 test files.
+- Frontend lint: `npm --prefix frontend run lint` — **passed**.
+- Frontend production build: `npm --prefix frontend run build` — **passed**. The build generated `dist/index.html`, a 397.22 kB main JavaScript bundle, and a 457.78 kB dashboard-chart chunk.
+- Backend full dependency audit: `npm --prefix backend audit` — **0 vulnerabilities**.
+- Backend production dependency audit: `npm --prefix backend audit --omit=dev` — **0 vulnerabilities**.
+- Frontend full dependency audit: `npm --prefix frontend audit` — **0 vulnerabilities**.
+- Frontend production dependency audit: `npm --prefix frontend audit --omit=dev` — **0 vulnerabilities**.
+
+New backend regression coverage verifies proxy trust defaults off, ignores untrusted forwarded client addresses, honors a configured hop count, rejects invalid trust settings, and exercises the authentication rate limiter: different forwarded addresses share a bucket when proxy trust is disabled and are distinguished when a hop is explicitly trusted. The deliberately untrusted-header case emits express-rate-limit's expected configuration diagnostic while still using the socket address. Tests also verify minimal creator/assignee summaries for authorized users, denial of another employee's ticket detail request, and urgency sorting of all four priorities before pagination while preserving role and filter scope. The existing administrator seed mapping regression also passed in the isolated backend suite. New frontend regression coverage verifies Clear resets filters and pagination, shows loading during the reset request, removes a prior error after a successful retry, and clears stale errors after an explicit retry.
+
+The backend test setup uses an isolated in-memory replica set and its generated test URI. The explicit system binary and disabled runtime-download settings were supplied; tests did not use the application `MONGO_URI`, the operational local MongoDB service, or MongoDB Atlas. The actual `backend/.env` was not read; `git check-ignore backend\.env` confirmed it remains ignored. No dependencies were installed or upgraded.
+
+### Still requiring independent evidence
+
+The full tests validate backend ticket access control, but direct unauthorized ticket detail navigation in a browser was not independently tested. The new filter-reset regression tests passed; comprehensive manual filter verification was not repeated. Vercel direct-route refresh, deployed static asset behavior, production CORS/authentication, Render forwarded-header topology, and production rate-limit behavior remain unverified. No deployment or screenshot capture was performed during that correction batch; the screenshot files referenced below were subsequently supplied as local PNGs. Live Atlas was not accessed during this correction batch.
+
+### Screenshot evidence
+
+The following local screenshots document captured screens and visible demo data. They are supplemental UI evidence, not proof of production deployment or end-to-end behavior. The access-protection image shows an unavailable-ticket message; it does not replace the automated authorization tests or establish the outcome of other access-control scenarios. The filter image shows selected filter and sort controls, not independent verification that each combination was applied correctly.
+
+- Authentication: [login](screenshots/01-login.png), [employee registration](screenshots/02-register.png).
+- Administrator workspace: [dashboard](screenshots/03-admin-dashboard.png), [user management](screenshots/04-user-management.png), [all tickets](screenshots/05-all-tickets.png), [ticket details](screenshots/06-ticket-details.png), [ticket creation](screenshots/07-create-ticket.png).
+- Engineer workspace: [engineer dashboard](screenshots/08-engineer-dashboard.png).
+- Employee workspace: [employee dashboard](screenshots/09-employee-dashboard.png).
+- Security UI state: [restricted ticket access](screenshots/10-access-protection.png).
+- Ticket management: [combined filters and sorting](screenshots/11-ticket-filters.png).
+
+The exact requested `.webp` source filenames were not found:
+
+- `Screenshot 2026-12-24 215223.webp`
+- `Screenshot 2026-12-24 215240.webp`
+- `Screenshot 2026-12-24 215335.webp`
+- `Screenshot 2026-12-24 215352.webp`
+- `Screenshot 2026-12-24 215409.webp`
+- `Screenshot 2026-12-24 215432.webp`
+- `Screenshot 2026-12-24 215458.webp`
+- `Screenshot 2026-12-24 215628.webp`
+- `Screenshot 2026-12-24 215741.webp`
+- `Screenshot 2026-12-24 212853(1).webp`
+- `Screenshot 2026-12-24 215916(1).webp`
+
+Matching timestamp screenshots were available as PNG files under the user's Pictures screenshots folder and were copied unchanged; the local source names for the two requested `(1)` files did not include that suffix. Because the `.webp` inputs were unavailable, no WebP-to-PNG conversion was performed. No image was generated or recompressed. Visual inspection found no passwords, tokens, API keys, or database credentials in the screenshots.
+
+## Phase 7 final frontend regression test correction
+
+### Dashboard test timing correction
+
+The dashboard component renders its page heading before its `useEffect` schedules the API load. The test awaited that immediately available heading and then synchronously queried a metric, which could run while the dashboard was still showing its loading skeleton. The test also awaited the lazy chart's loading fallback, whose brief appearance is not deterministic because the chart module can resolve before that query.
+
+Only `frontend/src/tests/dashboard.test.jsx` was changed. The test now waits for a loaded employee metric and for the lazy charts' actual empty-state content, verifies all four role-scoped metrics are zero, and confirms no fabricated tickets or activity are shown. The separate pending-service test continues to assert the dashboard loading state. The API error test now waits for its retry button. No application source or screenshot files were changed.
+
+### Verification results
+
+- Targeted dashboard test, `npm --prefix frontend test -- src/tests/dashboard.test.jsx`: **4 passed, 0 failed** in each of **3 consecutive runs**.
+- Full frontend suite, `npm --prefix frontend test`: **19 passed, 0 failed** across 7 test files.
+- Frontend lint, `npm --prefix frontend run lint`: **passed**.
+- Production build, `npm --prefix frontend run build`: **passed**; main JavaScript bundle 397.22 kB and dashboard-chart chunk 457.78 kB.
+- Full frontend dependency audit, `npm --prefix frontend audit`: **0 vulnerabilities**.
+- Production-only frontend dependency audit, `npm --prefix frontend audit --omit=dev`: **0 vulnerabilities**.
+
+No dependencies were installed. No `.env` file or live database was accessed.

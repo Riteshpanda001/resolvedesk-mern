@@ -56,6 +56,10 @@ A MERN stack (React + Vite + Tailwind CSS + React Router + Axios + Lucide React 
 - FR-44 The frontend preserves the exact ticket-detail `ETag` and sends it as `If-Match` on every versioned ticket mutation; stale-version conflicts prompt reload without silent overwrite.
 - FR-45 The frontend provides administrator-only user listing, support-account creation, role changes, and activation changes, and displays API errors such as last-active-administrator conflicts.
 - FR-46 Frontend API integration uses `VITE_API_BASE_URL`, handles loading/empty/error states, stores no passwords, and uses tab-scoped token storage with its JavaScript-accessible XSS risk documented.
+- FR-47 Authorized ticket responses retain the creator/assignee IDs and provide summaries containing only user ID, name, and role; inaccessible tickets remain unavailable.
+- FR-48 Priority sorting uses urgency order (critical, high, medium, low), a deterministic tie-breaker, and applies filters and role scope before pagination.
+- FR-49 Clearing ticket filters resets all filter values and pagination, clears stale errors, and reloads the first page with a visible loading state.
+- FR-50 The Vercel deployment supports React Router direct-route refresh while continuing to serve built static assets.
 
 ## 4. Non-functional requirements
 
@@ -123,6 +127,12 @@ Summary: Open → Assigned (admin) → In Progress (assigned engineer/admin) →
 - SEC-15 Ticket query filters and sort fields use allowlists; search text is treated as escaped literal text, never as a MongoDB query expression.
 - SEC-16 Ticket mutation uses an ETag/`If-Match` version compare-and-set; stale writes fail with 409 instead of silently overwriting newer data.
 - SEC-17 The active-administrator guard serializes administrator role/status changes and ticket assignments that depend on active engineer status.
+- SEC-18 Ticket detail user summaries include only ID, name, and role; password hashes, credentials, email, and department are not added.
+- SEC-19 Express proxy trust is disabled by default and may be enabled only with a validated hop count confirmed for the production proxy chain.
+
+## 8a. Deployment constraints
+
+Ticket numbering and ticket/activity atomicity depend on MongoDB transactions. Use Atlas or a local one-member replica set; a standalone MongoDB deployment is not sufficient. Configure Vercel with `frontend` as the root, `npm run build`, output directory `dist`, and public `VITE_API_BASE_URL`. Configure backend CORS to the exact frontend origin. Verify the Render proxy chain before choosing `TRUST_PROXY_HOPS`; production deployment and direct-route refresh require acceptance testing.
 
 ## 9. Testing strategy
 

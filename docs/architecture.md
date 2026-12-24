@@ -17,42 +17,46 @@ React SPA (Axios) ↔ Express REST API (`/api`) ↔ MongoDB Atlas (Mongoose). Be
 
 The implementation under `frontend/src/` separates:
 
-- `components/` — shared UI, ticket forms/tables, status and priority badges, and lazy-loaded dashboard charts.
-- `layouts/` — responsive application shell, collapsible sidebar, breadcrumbs, and profile/logout controls.
-- `pages/` — login, employee registration, role-scoped dashboard, ticket list/create/details, administrator user management, unauthorized, and not-found pages.
+- `components/` — shared UI, dashboard charts, ticket filters/forms/tables, status and priority badges.
+- `layouts/` — responsive application shell, sidebar, breadcrumbs, and profile/logout controls.
+- `pages/` — login, employee registration, role-scoped dashboard, ticket list/create/details, user management, and static/unauthorized/not-found pages.
 - `routes/` — authentication and role guards.
 - `services/` — centralized Axios client plus auth, ticket, dashboard, and user API services.
 - `context/` and `hooks/` — session/authentication state and `useAuth`.
 - `constants/` and `utils/` — API enum values, permissions, labels, and formatting helpers.
 - `tests/` — Vitest and React Testing Library tests (API mocks are limited to tests).
-- `assets/` — static assets.
+- `public/` — static favicon. The frontend currently has no `src/assets/` directory.
 
 `VITE_API_BASE_URL` selects the API root and defaults to `http://localhost:5000/api`. The client unwraps the backend `{ success, data, error?, message? }` envelope and centralizes handling for authentication failures, validation errors, conflicts, rate limiting, server failures, and network errors. It stores a bearer token only in tab-scoped `sessionStorage` and restores the profile through `GET /api/auth/me`. This limits persistence compared with `localStorage` but remains exposed to JavaScript executing in the origin; passwords are not stored.
 
 The route set is `/login`, `/register`, `/`, `/tickets`, `/tickets/new`, `/tickets/:ticketId`, and administrator-only `/users`. Role-aware controls are a usability measure only: API-side database ownership, role, active-user and status checks remain authoritative. Ticket detail responses preserve their exact `ETag`, and all versioned mutations send that exact value as `If-Match`. A stale-version 409 prompts the user to reload the current ticket. Category and type are creation-only in the UI, matching the backend allowlist.
 
-## 4. Backend folder structure
+## 4. Backend and frontend file inventory
 
 ```
 backend/
 ├── server.js          # starts the server (imports app.js, listens on PORT)
-├── app.js            # builds the Express app (middleware: helmet, cors, rate limit, JSON parsing, error handler; mounts route modules) for Supertest
+├── app.js             # Express middleware and route wiring; proxy trust is set before rate limiting
 ├── .env.example
 ├── package.json
-├── config/           # db.js, jwt.js, env config (CORS origin, JWT secret, Mongo URI, rate limit)
-├── controllers/      # auth, ticket, comment, user, dashboard controllers
-├── models/           # User, Ticket, Comment, Activity, Counter
-├── routes/           # auth, ticket, user, dashboard routes
-├── middleware/       # authenticate (JWT verify + DB user reload + inactive rejection), requireRole, request validation, errorHandler
-├── validators/       # auth, ticket, comment, user validators
-├── services/         # ticketService (transition rules, assignment, comments, activity recording), userService, dashboardService; mutations + activity in one MongoDB transaction
-├── utils/            # asyncHandler, ObjectId helpers
-├── constants/        # roles, ticket statuses, priorities
-├── seeds/            # seedAdmin.js (idempotently creates initial admin from env vars; will not promote an existing user)
-└── tests/            # Node test runner + Supertest tests (isolated DB)
+├── config/            # db.js and env.js (database, auth, CORS, rate limits, trust proxy)
+├── controllers/       # auth, dashboard, health, ticket (including comments/activity), and user controllers
+├── models/            # User, Ticket, Comment, Activity, Counter
+├── routes/            # auth, dashboard, health, ticket, and user routes
+├── middleware/        # authentication, role enforcement, validation, and centralized errors
+├── validators/        # auth and ticket request validators
+├── services/          # ticket, user, and dashboard business logic
+├── utils/             # API responses, errors, counters, password validation
+├── constants/         # roles and ticket values
+├── seeds/             # idempotent initial administrator seed
+└── tests/             # Node test runner + Supertest tests (isolated replica-set database)
 ```
 
 `app.js` and `server.js` are separated so Supertest can import the Express app without starting a listener.
+
+The frontend root also contains `index.html`, `vite.config.js`, `vercel.json`, and its package manifest. React code is under `frontend/src/` with `App.jsx`, `main.jsx`, `index.css`, and the directories listed above. Vercel rewrites SPA routes to `index.html`; the deployed build must continue to serve static files.
+
+`TRUST_PROXY_HOPS` defaults to `0` (disabled). Set a hop count from `1` to `5` only after verifying the complete production proxy chain; the Render ingress hop count has not been independently confirmed.
 
 ## 5. MongoDB schemas and relationships
 
@@ -62,13 +66,15 @@ backend/
 - Activity: `_id, ticket (ref), actor (ref User), action, before, after, createdAt`.
 - Counter: `_id, sequence`; transactional counter for ticket numbering plus a singleton guard sequence that serializes administrator demotion/deactivation and assignment to active engineers.
 
-Relationships: User 1:N Ticket (createdBy), User 1:N Ticket (assignedTo), Ticket 1:N Comment, Ticket 1:N Activity.
+Relationships: User 1:N Ticket (createdBy), User 1:N Ticket (assignedTo), Ticket 1:N Comment, Ticket 1:N Activity. Authorized ticket responses preserve the existing `createdBy` and `assignedTo` IDs and add `createdByUser` / `assignedToUser` summaries containing only `id`, `name`, and `role`.
 
 Indexes: User.email (unique), Ticket.ticketNumber (unique), Ticket.createdBy+createdAt, Ticket.assignedTo+createdAt, Ticket.status+priority, Ticket.type+category, Comment.ticket+createdAt, Activity.ticket+createdAt and Activity.actor+createdAt.
 
 Ticket number generation: a transactional atomic `findOneAndUpdate` counter increment plus the unique ticket-number index backstop. Ticket mutations require `If-Match: "<version>"`; updates compare-and-increment `__v` in a transaction and return 409 on a stale version. Responses include the new version as an `ETag`.
 
 Activity consistency: ticket mutation and activity insert, or comment insert and its activity, use the same MongoDB transaction (Mongoose session). No permanent ticket or user deletion endpoint exists. A shared transactional guard serializes account role/active-status changes with last-active-administrator checks and assignment to active engineers.
+
+MongoDB transactions require a replica set. Use MongoDB Atlas or a separately configured local one-member replica set; the application does not configure or modify local MongoDB services.
 
 ## 6. REST API endpoints
 
@@ -101,6 +107,8 @@ Registration persists only `name`, normalized `email`, validated `password`, and
 | `GET` | `/api/dashboard/stats` | Authenticated; aggregated statistics and recent activity scoped by role |
 
 Pagination parameters are validated, with a maximum page size of 100. Search strings are escaped as literal text, query filters and sort keys are allowlisted, and mutation fields are explicitly allowlisted. Ticket categories are `hardware`, `software`, `network`, `account_access`, `cloud_infrastructure`, and `other`; priorities/severities are `low`, `medium`, `high`, and `critical`.
+
+Sorting by priority uses urgency rank `critical > high > medium > low`, then `_id` as a deterministic tie-breaker, before pagination. Other sort fields retain their existing database sort behavior. The additional user summaries do not change role-scoped ticket lookup, required mutation inputs, status codes, or ETag/If-Match behavior.
 
 All protected endpoints verify JWT, re-fetch user from DB, reject inactive accounts, use DB role, validate ObjectIds, enforce ownership rules.
 

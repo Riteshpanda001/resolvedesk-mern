@@ -2,6 +2,88 @@
 
 ResolveDesk is a MERN application for employee IT support tickets and cloud incidents. The backend provides authentication, role-based ticket management, user administration, and role-scoped dashboard APIs.
 
+## Screenshots
+
+These screenshots show captured application screens and demo data. They document the visible UI; they do not independently verify production behavior.
+
+### Authentication
+
+#### Login
+
+The sign-in screen with empty credential fields.
+
+![ResolveDesk login screen](docs/screenshots/01-login.png)
+
+#### Employee registration
+
+The public employee registration form with empty fields.
+
+![Employee registration screen](docs/screenshots/02-register.png)
+
+### Administrator workspace
+
+#### Administrator dashboard
+
+The service desk overview with ticket and user summaries, charts, and recent activity.
+
+![Administrator dashboard](docs/screenshots/03-admin-dashboard.png)
+
+#### User management
+
+The administrator's user list with role and account-status controls.
+
+![Administrator user management](docs/screenshots/04-user-management.png)
+
+#### All tickets
+
+The administrator ticket list showing the tickets in the captured demo state.
+
+![Administrator all tickets](docs/screenshots/05-all-tickets.png)
+
+#### Ticket details
+
+A ticket's summary, activity history, and available ticket actions.
+
+![Ticket details](docs/screenshots/06-ticket-details.png)
+
+#### Ticket creation
+
+The new-ticket form with its request, category, priority, and severity fields.
+
+![Ticket creation form](docs/screenshots/07-create-ticket.png)
+
+### Engineer workspace
+
+#### Engineer dashboard
+
+The role-specific overview of assigned and awaiting-work tickets.
+
+![Engineer dashboard](docs/screenshots/08-engineer-dashboard.png)
+
+### Employee workspace
+
+#### Personal support dashboard
+
+The employee's support overview and submitted tickets.
+
+![Employee dashboard](docs/screenshots/09-employee-dashboard.png)
+
+### Security
+
+#### Restricted ticket access
+
+The captured engineer view displays a ticket-unavailable message. This screenshot shows the UI state only and is not, by itself, a security test.
+
+![Restricted ticket access message](docs/screenshots/10-access-protection.png)
+
+### Ticket management
+
+#### Combined filters and sorting
+
+The ticket list with status, type, priority, severity, category, and sort selections visible.
+
+![Ticket filters and sorting](docs/screenshots/11-ticket-filters.png)
+
 ## Frontend setup
 
 The React/Vite application is in `frontend/` and calls the existing Express API. Use two PowerShell terminals:
@@ -36,6 +118,18 @@ npm --prefix frontend run build
 npm --prefix frontend audit
 npm --prefix frontend audit --omit=dev
 ```
+
+## Database topology and transactions
+
+Ticket numbering and ticket/activity updates use MongoDB transactions, so `MONGO_URI` must connect to a replica set. MongoDB Atlas clusters provide replica-set topology. A local development database must also be configured as a one-member replica set; the application does not configure or modify a local MongoDB service.
+
+Example local URI after a local replica set has been configured:
+
+```text
+mongodb://127.0.0.1:27017/resolvedesk?replicaSet=rs0
+```
+
+For Atlas, use the cluster's connection string in the ignored `backend/.env` and keep credentials out of documentation, source control, and frontend environment variables. No Atlas database access is required to run the isolated automated test suite.
 
 ## Backend setup
 
@@ -124,6 +218,45 @@ npm audit --omit=dev
 ```
 
 Tests do not connect to the configured application `MONGO_URI`.
+
+## Production deployment
+
+### Render backend
+
+Configure the Render web service with backend root directory `backend`, build command `npm install`, and start command `npm start`. Set `MONGO_URI` to a replica-set/Atlas connection string, `JWT_SECRET` to a random secret of at least 32 bytes, and `CORS_ORIGIN` to the exact Vercel frontend origin. Let Render provide `PORT`.
+
+`TRUST_PROXY_HOPS` is `0` (disabled) by default. Render's public web traffic passes through its load balancer, but the exact forwarded-header chain and hop count for the deployed service have not been independently verified here. Before enabling trust in production, verify the actual ingress/CDN/proxy chain and configure only its observed hop count (validated range: `1`–`5`). Do not set Express trust proxy to `true` or guess a hop count. Recheck rate-limit behavior from multiple clients after deployment.
+
+### Vercel frontend
+
+Import the repository and set the Vercel project root directory to `frontend`. Use build command `npm run build`, output directory `dist`, and configure `VITE_API_BASE_URL` to the deployed backend API root, for example `https://<backend-host>/api`. `VITE_` variables are public; do not put credentials or other secrets there. `frontend/vercel.json` rewrites SPA routes to `index.html`; Vercel's existing static-file handling must continue to serve assets.
+
+Deployment acceptance checks must include opening `/tickets/<ticket-id>` directly and refreshing that route, verifying the JS/CSS/favicon assets load normally, and checking API calls, CORS, authentication, and rate limits against the production configuration. Production deployment and direct-route refresh have not been verified.
+
+## Demonstration and screenshots
+
+Use non-sensitive demo accounts and records. Do not capture passwords, tokens, real user personal information, or environment configuration.
+
+Suggested demonstration workflow:
+
+1. Sign in as an administrator and show the role-specific dashboard and user-management access.
+2. Sign in as an employee, create an IT support ticket, and show it in the employee ticket list.
+3. Assign it to an engineer as administrator; sign in as that engineer, start work, and resolve it with notes.
+4. Sign in as the ticket owner, close and reopen it; confirm the current assignment and resolution fields are cleared while earlier comments and activity remain.
+5. Create and edit a cloud incident; demonstrate search, combined filters, priority sorting, and role-specific dashboards.
+6. Open a ticket detail URL directly and refresh it; verify the Vercel route and static assets.
+
+Screenshot checklist (capture only after independently performing each flow):
+
+- [ ] Login and registration screens at desktop and mobile widths.
+- [ ] Employee, engineer, and administrator dashboards with role-appropriate data.
+- [ ] Ticket creation and ticket details showing display names, status, and priority.
+- [ ] Assignment, resolution, close/reopen, comments, and retained activity history.
+- [ ] Search, combined filters, priority order, and pagination.
+- [ ] Administrator user management and cloud incident details.
+- [ ] Direct-route refresh and responsive layout.
+
+The screenshots above are captured UI views. They do not establish every workflow in this suggested demonstration or any deployment acceptance check.
 
 ### API contract reference
 

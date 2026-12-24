@@ -16,6 +16,16 @@ function positiveNumber(name, fallback) {
   return parsed;
 }
 
+function trustProxyHops() {
+  const value = process.env.TRUST_PROXY_HOPS;
+  if (value === undefined || value === '') return false;
+  if (!/^[0-5]$/.test(value)) {
+    throw new Error('TRUST_PROXY_HOPS must be 0 (disabled) or a hop count from 1 to 5.');
+  }
+  const hops = Number(value);
+  return hops === 0 ? false : hops;
+}
+
 module.exports = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
   port: positiveNumber('PORT', 5000),
@@ -26,4 +36,9 @@ module.exports = Object.freeze({
   jsonRequestLimit: process.env.JSON_REQUEST_LIMIT || '10kb',
   authRateLimitWindowMs: positiveNumber('AUTH_RATE_LIMIT_WINDOW_MS', 15 * 60 * 1000),
   authRateLimitMax: positiveNumber('AUTH_RATE_LIMIT_MAX', 100),
+  trustProxy: trustProxyHops(),
+  ADMIN_NAME: process.env.ADMIN_NAME,
+  ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+  ADMIN_DEPARTMENT: process.env.ADMIN_DEPARTMENT,
 });

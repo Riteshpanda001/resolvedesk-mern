@@ -30,7 +30,9 @@ const ticket = {
   priority: 'high',
   severity: 'medium',
   createdBy: 'employee-1',
+  createdByUser: { id: 'employee-1', name: 'Employee Example', role: roles.EMPLOYEE },
   assignedTo: 'engineer-1',
+  assignedToUser: { id: 'engineer-1', name: 'Engineer Example', role: roles.ENGINEER },
   version: 4,
   createdAt: '2025-01-01T00:00:00.000Z',
   updatedAt: '2025-01-01T00:00:00.000Z',
@@ -68,6 +70,8 @@ describe('ticket stale-version handling', () => {
     );
     expect(screen.queryByRole('button', { name: 'Assign engineer' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close ticket' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Employee · Employee Example')).toBeInTheDocument();
+    expect(await screen.findByText('IT Support Engineer · Engineer Example')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Start work' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This ticket changed');
     expect(screen.getByRole('button', { name: 'Reload latest' })).toBeInTheDocument();

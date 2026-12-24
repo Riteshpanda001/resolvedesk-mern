@@ -139,3 +139,17 @@ The frontend includes employee registration and login, tab-scoped session restor
 ## Verification and remaining integration
 
 The final frontend suite passed **16/16 tests**; lint and production build passed; full and production-only frontend audits reported **0 vulnerabilities**. The existing backend suite passed **25/25 tests**; both backend audits reported **0 vulnerabilities**; `git diff --check` passed. Desktop and mobile authentication screens were inspected in the browser. Tests use API mocks only in the automated frontend suite, and backend tests use the isolated MongoDB replica set. Live browser-to-backend and MongoDB Atlas verification remain pending. No commit, merge, push, deployment, or Code0 metadata change was performed.
+
+---
+
+# Phase 7 — approved integration corrections
+
+## Implementation attribution
+
+GitHub Copilot directly implemented the approved Phase 7 corrections. Code0 did not implement these changes, execute their tests, or provision accounts. Previously verified integration outcomes listed in `docs/testing-report.md` are recorded as historical results and are not attributed to Code0.
+
+## Scope and verification
+
+The correction batch added validated proxy-hop configuration, transaction and deployment guidance, Vercel SPA routing, minimal ticket user summaries, filter-reset behavior, urgency-ranked priority sorting, regression tests, and documentation updates. No dependencies were installed or upgraded; no live Atlas database was accessed, no application was deployed, and no screenshots or commits were created.
+
+The correction-batch automated results were 31/31 backend tests and 19/19 frontend tests, frontend lint and production build passed, and full plus production-only dependency audits reported zero vulnerabilities. The backend suite used the isolated in-memory replica set. Render proxy-hop behavior and Vercel production route refresh remain pending deployment verification.

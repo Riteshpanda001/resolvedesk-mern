@@ -10,6 +10,7 @@ const { ensureCounter, incrementCounter } = require('../utils/mongoCounter');
 
 const TICKET_COUNTER = 'ticket-number';
 const ADMIN_GUARD_COUNTER = 'active-admin-guard';
+const PRIORITY_RANK = Object.freeze({ low: 1, medium: 2, high: 3, critical: 4 });
 const TICKET_CREATE_FIELDS = [
   'title',
   'description',
@@ -442,20 +443,54 @@ async function listTickets(user, options) {
   const currentUser = await loadActiveUser(user);
   const filter = buildTicketFilter(currentUser, options);
   const direction = options.sortOrder === 'asc' ? 1 : -1;
-  const sort = { [options.sortBy]: direction, _id: direction };
-  const [items, total] = await Promise.all([
-    Ticket.find(filter)
-      .sort(sort)
+  const itemQuery = options.sortBy === 'priority'
+    ? Ticket.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          priorityRank: {
+            $switch: {
+              branches: Object.entries(PRIORITY_RANK).map(([priority, rank]) => ({
+                case: { $eq: ['$priority', priority] },
+                then: rank,
+              })),
+              default: 0,
+            },
+          },
+        },
+      },
+      { $sort: { priorityRank: direction, _id: 1 } },
+      { $skip: (options.page - 1) * options.limit },
+      { $limit: options.limit },
+      { $unset: 'priorityRank' },
+    ]).exec().then((documents) => documents.map((document) => Ticket.hydrate(document)))
+    : Ticket.find(filter)
+      .sort({ [options.sortBy]: direction, _id: direction })
       .skip((options.page - 1) * options.limit)
       .limit(options.limit)
-      .exec(),
-    Ticket.countDocuments(filter),
-  ]);
+      .exec();
+  const [items, total] = await Promise.all([itemQuery, Ticket.countDocuments(filter)]);
   return { items, pagination: pagination(options.page, options.limit, total) };
 }
 
+async function summarizeUser(id) {
+  if (!id) return null;
+  const user = await User.findById(id).select('name role').lean();
+  if (!user) return null;
+  return { id: user._id.toString(), name: user.name, role: user.role };
+}
+
+async function ticketUserSummaries(ticket) {
+  const [createdByUser, assignedToUser] = await Promise.all([
+    summarizeUser(ticket.createdBy),
+    summarizeUser(ticket.assignedTo),
+  ]);
+  return { createdByUser, assignedToUser };
+}
+
 async function getTicket(user, id) {
-  return findAccessibleTicket(id, user);
+  const ticket = await findAccessibleTicket(id, user);
+  return { ticket, ...await ticketUserSummaries(ticket) };
 }
 
 module.exports = {
@@ -479,6 +514,7 @@ module.exports = {
   listComments,
   listActivity,
   listTickets,
+  ticketUserSummaries,
   getTicket,
   pagination,
   ticketValues,

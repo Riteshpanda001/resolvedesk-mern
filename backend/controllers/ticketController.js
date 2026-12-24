@@ -13,9 +13,12 @@ function expectedVersion(req) {
   return version;
 }
 
-function respondWithTicket(res, ticket, message, statusCode = 200) {
+async function respondWithTicket(res, ticket, message, statusCode = 200, additionalFields) {
   res.set('ETag', `"${ticket.__v}"`);
-  return sendSuccess(res, { ticket }, message, statusCode);
+  const userSummaries = additionalFields || await service.ticketUserSummaries(ticket);
+  return sendSuccess(res, {
+    ticket: { ...ticket.toJSON(), ...userSummaries },
+  }, message, statusCode);
 }
 
 exports.create = asyncHandler(async (req, res) => {
@@ -40,8 +43,11 @@ exports.list = asyncHandler(async (req, res) => {
 });
 
 exports.get = asyncHandler(async (req, res) => {
-  const ticket = await service.getTicket(req.user, req.params.id);
-  return respondWithTicket(res, ticket);
+  const result = await service.getTicket(req.user, req.params.id);
+  return respondWithTicket(res, result.ticket, undefined, 200, {
+    createdByUser: result.createdByUser,
+    assignedToUser: result.assignedToUser,
+  });
 });
 
 exports.update = asyncHandler(async (req, res) => {

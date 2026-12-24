@@ -130,6 +130,44 @@ test('ticket reads and lists are database-scoped by employee, assigned engineer,
   await request(app).get('/api/tickets').expect(401);
 });
 
+test('authorized ticket details include safe owner and assignee summaries only', async () => {
+  const owner = await createUser('summary-owner@example.com');
+  const otherOwner = await createUser('summary-other@example.com');
+  const engineer = await createUser('summary-engineer@example.com', roles.ENGINEER);
+  const admin = await createUser('summary-admin@example.com', roles.ADMIN);
+  const ticket = await createTicket(owner);
+  const id = ticket.body.data.ticket.id;
+  const assigned = await mutate(admin, 'post', `/api/tickets/${id}/assign`, ticket, {
+    engineerId: engineer.id,
+  }).expect(200);
+  assert.deepEqual(assigned.body.data.ticket.assignedToUser, {
+    id: engineer.id,
+    name: engineer.name,
+    role: roles.ENGINEER,
+  });
+
+  const detail = await request(app).get(`/api/tickets/${id}`).set(auth(owner)).expect(200);
+  assert.deepEqual(detail.body.data.ticket.createdByUser, {
+    id: owner.id,
+    name: owner.name,
+    role: roles.EMPLOYEE,
+  });
+  assert.deepEqual(detail.body.data.ticket.assignedToUser, {
+    id: engineer.id,
+    name: engineer.name,
+    role: roles.ENGINEER,
+  });
+  assert.deepEqual(Object.keys(detail.body.data.ticket.createdByUser).sort(), ['id', 'name', 'role']);
+  assert.deepEqual(Object.keys(detail.body.data.ticket.assignedToUser).sort(), ['id', 'name', 'role']);
+  assert.equal(detail.body.data.ticket.createdBy, owner.id);
+  assert.equal(detail.body.data.ticket.assignedTo, engineer.id);
+
+  await request(app).get(`/api/tickets/${id}`).set(auth(engineer)).expect(200);
+  await request(app).get(`/api/tickets/${id}`).set(auth(admin)).expect(200);
+  await request(app).get(`/api/tickets/${id}`).set(auth(otherOwner)).expect(404);
+  assert.equal(assigned.body.data.ticket.assignedTo, engineer.id);
+});
+
 test('administrators assign and reassign only to active engineers', async () => {
   const owner = await createUser('assign-owner@example.com');
   const engineer = await createUser('assign-engineer@example.com', roles.ENGINEER);
@@ -265,6 +303,50 @@ test('ticket pagination, validated filters, sorting, and escaped search are appl
   assert.equal(escaped.body.data.tickets.length, 0);
   await request(app).get('/api/tickets').set(auth(owner)).query({ limit: '1000' }).expect(400);
   await request(app).get('/api/tickets').set(auth(owner)).query({ 'status[$ne]': 'closed' }).expect(400);
+});
+
+test('priority sorting uses urgency order before pagination and preserves role and filter scope', async () => {
+  const owner = await createUser('priority-owner@example.com');
+  const otherOwner = await createUser('priority-other@example.com');
+  const low = await createTicket(owner, { title: 'Low priority issue', priority: 'low' });
+  const high = await createTicket(owner, { title: 'High priority issue', priority: 'high' });
+  const criticalOne = await createTicket(owner, { title: 'Critical priority one', priority: 'critical' });
+  const medium = await createTicket(owner, { title: 'Medium priority issue', priority: 'medium' });
+  const criticalTwo = await createTicket(owner, { title: 'Critical priority two', priority: 'critical' });
+  await createTicket(owner, { title: 'Hardware critical excluded', priority: 'critical', category: 'hardware' });
+  await createTicket(otherOwner, { title: 'Other owner critical', priority: 'critical' });
+
+  async function listPage(page) {
+    return request(app).get('/api/tickets')
+      .set(auth(owner))
+      .query({ page, limit: 2, category: 'software', sortBy: 'priority', sortOrder: 'desc' })
+      .expect(200);
+  }
+
+  const firstPage = await listPage(1);
+  const secondPage = await listPage(2);
+  const thirdPage = await listPage(3);
+
+  assert.deepEqual(firstPage.body.data.tickets.map((ticket) => ticket.priority), ['critical', 'critical']);
+  assert.deepEqual(
+    firstPage.body.data.tickets.map((ticket) => ticket.id),
+    [criticalOne.body.data.ticket.id, criticalTwo.body.data.ticket.id].sort(),
+  );
+  assert.deepEqual(secondPage.body.data.tickets.map((ticket) => ticket.priority), ['high', 'medium']);
+  assert.deepEqual(thirdPage.body.data.tickets.map((ticket) => ticket.priority), ['low']);
+  assert.equal(firstPage.body.data.pagination.total, 5);
+  assert.equal(low.body.data.ticket.priority, 'low');
+  assert.equal(high.body.data.ticket.priority, 'high');
+  assert.equal(medium.body.data.ticket.priority, 'medium');
+
+  const ascending = await request(app).get('/api/tickets')
+    .set(auth(owner))
+    .query({ page: '1', limit: '10', category: 'software', sortBy: 'priority', sortOrder: 'asc' })
+    .expect(200);
+  assert.deepEqual(
+    ascending.body.data.tickets.map((ticket) => ticket.priority),
+    ['low', 'medium', 'high', 'critical', 'critical'],
+  );
 });
 
 test('ticket category can be selected at creation but cannot be changed afterward', async () => {

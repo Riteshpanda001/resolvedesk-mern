@@ -277,8 +277,8 @@ function TicketDetailPage() {
               <div className="meta-item"><small>Category</small><span>{labelFor(ticket.category)}</span></div>
               <div className="meta-item"><small>Severity</small><span>{labelFor(ticket.severity)}</span></div>
               <div className="meta-item"><small>Affected service</small><span>{ticket.affectedService || '—'}</span></div>
-              <div className="meta-item"><small>Created by</small><span>{ticket.createdBy === user.id ? 'You' : `Employee · ${String(ticket.createdBy || '').slice(-6)}`}</span></div>
-              <div className="meta-item"><small>Assigned engineer</small><span>{ticket.assignedTo ? `Engineer · ${String(ticket.assignedTo).slice(-6)}` : 'Unassigned'}</span></div>
+              <div className="meta-item"><small>Created by</small><span>{ticket.createdBy === user.id ? 'You' : `${roleLabels[ticket.createdByUser?.role] || 'User'} · ${ticket.createdByUser?.name || 'Unknown user'}`}</span></div>
+              <div className="meta-item"><small>Assigned engineer</small><span>{ticket.assignedTo ? `${roleLabels[ticket.assignedToUser?.role] || 'Engineer'} · ${ticket.assignedToUser?.name || 'Unknown user'}` : 'Unassigned'}</span></div>
               <div className="meta-item"><small>Last updated</small><span>{formatDate(ticket.updatedAt, { time: true })}</span></div>
             </div>
             {ticket.resolutionNotes && (

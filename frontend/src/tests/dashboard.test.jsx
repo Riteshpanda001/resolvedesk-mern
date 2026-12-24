@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '../context/auth-context';
 import { DashboardPage } from '../pages/DashboardPage';
@@ -52,9 +52,19 @@ describe('dashboard states', () => {
     dashboardMocks.stats.mockResolvedValue(emptyStats);
     ticketMocks.list.mockResolvedValue({ tickets: [], pagination: { page: 1, totalPages: 1, total: 0 } });
     renderDashboard();
-    expect(await screen.findByText('Your support overview')).toBeInTheDocument();
-    expect(screen.getByText('My tickets')).toBeInTheDocument();
-    expect(await screen.findByLabelText('Loading dashboard charts')).toBeInTheDocument();
+    expect(await screen.findByText('My tickets')).toBeInTheDocument();
+    expect(screen.getByText('Your support overview')).toBeInTheDocument();
+
+    const statistics = screen.getByRole('region', { name: 'Ticket statistics' });
+    expect(within(statistics).getByText('Open')).toBeInTheDocument();
+    expect(within(statistics).getByText('In progress')).toBeInTheDocument();
+    expect(within(statistics).getByText('Resolved')).toBeInTheDocument();
+    expect(within(statistics).getAllByText('0')).toHaveLength(4);
+
+    expect(await screen.findByText('No tickets yet')).toBeInTheDocument();
+    expect(await screen.findByText('No ticket activity yet')).toBeInTheDocument();
+    expect(await screen.findByText('No priority data')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading dashboard charts')).not.toBeInTheDocument();
   });
 
   it('shows a loading state while dashboard services are pending', async () => {
@@ -69,7 +79,7 @@ describe('dashboard states', () => {
     ticketMocks.list.mockResolvedValue({ tickets: [], pagination: { page: 1, totalPages: 1, total: 0 } });
     renderDashboard();
     expect(await screen.findByText('We could not load this data')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
 

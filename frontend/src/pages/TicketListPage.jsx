@@ -24,6 +24,7 @@ function TicketListPage() {
     try {
       const params = Object.fromEntries(Object.entries({ ...filters, page, limit: 10 }).filter(([, value]) => value !== ''));
       setResult(await ticketsService.list(params));
+      setError('');
     } catch (requestError) {
       setError(getApiError(requestError));
     } finally {
@@ -60,7 +61,13 @@ function TicketListPage() {
         )}
       />
       <Card>
-        <TicketFilters filters={filters} onChange={updateFilter} onClear={() => { setFilters(initialFilters); setPage(1); }} />
+        <TicketFilters filters={filters} onChange={updateFilter} onClear={() => {
+          setFilters(initialFilters);
+          setPage(1);
+          setLoading(true);
+          setError('');
+          setRefresh((value) => value + 1);
+        }} />
         {loading ? <LoadingState label="Loading tickets" /> : error
           ? <ErrorState description={error} onRetry={() => {
             setError('');
